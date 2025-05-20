@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Спот — кросс-спред</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/common.css" />
+</head>
+<body class="page-spot">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand"><h1>Кросс-спред спот</h1></div>
+      <nav class="tabs">
+        <a href="/" data-tab="spot">Спот</a>
+        <a href="/futures.html" data-tab="futures">Перпы</a>
+        <a href="/funding.html" data-tab="funding">Funding carry</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="btn-icon" id="themeToggle" title="Тема">◐</button>
+        <button type="button" class="btn-icon" id="settingsToggle" title="Настройки таблицы">⚙</button>
+      </div>
+    </header>
+
+    <div id="settingsPanel" class="settings-panel hidden">
+      <h3 class="settings-panel-title">Видимость колонок
+        <button type="button" class="help-tip-btn" aria-label="Справка: видимость колонок" data-help-title="Видимость колонок" data-help="Включает или скрывает колонки только в интерфейсе. Данные сканера не меняются. Выбор сохраняется в браузере (localStorage).">?</button>
+      </h3>
+      <div class="settings-grid">
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colRoute" checked /> Маршрут</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: колонка Маршрут" data-help-title="Колонка «Маршрут»" data-help="Текстовое направление с лучшим edge: биржа/тип для покупки по ask и для продажи по bid в этой строке.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colCorridor" checked /> В коридоре</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: колонка В коридоре" data-help-title="Колонка «В коридоре»" data-help="Сколько времени (по тикам опроса сканера) эта пара держалась в «коридоре» после входа: edge не ниже порога входа и выше порога выхода. Точные пороги — в статусе под таблицей и в конфиге сервера.">?</button>
+        </label>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="field">
+        <div class="field-label-row">
+          <label for="filterSymbol">Символ</label>
+          <button type="button" class="help-tip-btn" aria-label="Справка: фильтр Символ" data-help-title="Фильтр «Символ»" data-help="Подстрока в названии пары без учёта регистра (например btc). Пустое поле — без фильтра по символу.">?</button>
+        </div>
+        <input type="text" id="filterSymbol" placeholder="BTC…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="filterMinEdge">Min edge %</label>
+          <button type="button" class="help-tip-btn" aria-label="Справка: Min edge" data-help-title="Min edge %" data-help="Показывать только строки, у которых edge не ниже этого числа. Пустое поле — использовать только минимальный порог с сервера (см. строку статуса под таблицей). Комиссии в edge не заложены.">?</button>
+        </div>
+        <input type="number" id="filterMinEdge" step="0.01" placeholder="сервер+" />
+      </div>
+    </div>
+
+    <p class="page-hint">
+      Купить по ask на одной бирже, продать по bid на другой. Блок графика (<strong>close</strong>, не bid/ask) появляется после первого клика по строке.
+      Параметры <code>?theme=dark|light</code> <code>?interval=1h</code> <code>?symbol=BTC</code> подхватываются при открытии.
+    </p>
+
+    <div class="main-stack">
+      <section class="panel table-panel">
+        <div class="table-wrap">
+          <table id="dataTable" class="data-table">
+            <thead>
+              <tr>
+                <th class="sticky-left">
+                  <span class="th-inner"><span class="th-text">#</span><button type="button" class="help-tip-btn" aria-label="Справка: номер строки" data-help-title="Колонка «#»" data-help="Порядковый номер строки в текущем списке после фильтров и сортировки (не ID на бирже).">?</button></span>
+                </th>
+                <th class="sticky-left-2 sortable" data-sort="symbol">
+                  <span class="th-inner"><span class="th-text">Символ</span><button type="button" class="help-tip-btn" aria-label="Справка: Символ" data-help-title="Символ" data-help="Спот-пара в формате биржи, чаще всего BASEUSDT (например BTCUSDT).">?</button></span>
+                </th>
+                <th class="num sortable" data-sort="edge">
+                  <span class="th-inner"><span class="th-text">Edge %</span><button type="button" class="help-tip-btn" aria-label="Справка: Edge" data-help-title="Edge %" data-help="Теоретический кросс-спред в процентах: (цена продажи bid − цена покупки ask) / ask × 100 для выбранного маршрута. Положительное значение — bid выше ask между площадками до учёта комиссий и проскальзывания.">?</button></span>
+                </th>
+                <th class="sortable col-route" data-sort="route">
+                  <span class="th-inner"><span class="th-text">Маршрут</span><button type="button" class="help-tip-btn" aria-label="Справка: Маршрут" data-help-title="Маршрут" data-help="Где купить дешевле (ask) и где продать дороже (bid) для максимального edge в этой строке; подписи совпадают с биржами/источниками в сканере.">?</button></span>
+                </th>
+                <th class="num sortable" data-sort="buy">
+                  <span class="th-inner"><span class="th-text">Купить</span><button type="button" class="help-tip-btn" aria-label="Справка: Купить" data-help-title="Купить" data-help="Лучшая (минимальная) цена ask на стороне покупки маршрута — цена, по которой забирают ликвидность с продавцов.">?</button></span>
+                </th>
+                <th class="num sortable" data-sort="sell">
+                  <span class="th-inner"><span class="th-text">Продать</span><button type="button" class="help-tip-btn" aria-label="Справка: Продать" data-help-title="Продать" data-help="Лучшая (максимальная) цена bid на стороне продажи маршрута — цена, по которой отдают ликвидность покупателям.">?</button></span>
+                </th>
+                <th class="num sortable col-corridor" data-sort="corridor">
+                  <span class="th-inner"><span class="th-text">В коридоре</span><button type="button" class="help-tip-btn" aria-label="Справка: В коридоре" data-help-title="В коридоре" data-help="Время устойчивости сигнала в коридоре edge после входа (логика на сервере между опросами). Формат: секунды или минуты/часы.">?</button></span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="table-meta">
+          <div class="status-line" id="status">загрузка…</div>
+          <div class="status-line" id="poll"></div>
+        </div>
+      </section>
+      <aside class="panel chart-panel chart-panel--hidden" id="chartPanel">
+        <div class="chart-head" id="chartTitle">Выберите строку — график close</div>
+        <div class="chart-toolbar">
+          <div class="chart-field">
+            <span class="chart-field-label">Интервал
+              <button type="button" class="help-tip-btn" aria-label="Справка: интервал графика" data-help-title="Интервал свечей" data-help="Таймфрейм OHLC на графике: по оси X время открытия бара, по Y — цена close (не bid/ask). Две линии — выбранные в строке площадки покупки и продажи.">?</button>
+            </span>
+            <select id="interval">
+              <option value="5m">5m</option>
+              <option value="15m">15m</option>
+              <option value="1h">1h</option>
+              <option value="4h">4h</option>
+              <option value="1d">1d</option>
+            </select>
+          </div>
+          <div class="chart-field">
+            <span class="chart-field-label">
+              <label><input type="checkbox" id="chartLogScale" /> Лог шкала Y</label>
+              <button type="button" class="help-tip-btn" aria-label="Справка: логарифмическая шкала" data-help-title="Лог шкала Y" data-help="Логарифмическая ось Y (только при положительных ценах). Удобно, если цены двух площадок сильно разъехались и на линейной шкале одна линия почти прижата к нулю.">?</button>
+            </span>
+          </div>
+        </div>
+        <div class="err" id="chartErr" style="display:none"></div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+      </aside>
+    </div>
+  </div>
+  <script src="/common.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Funding carry</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/common.css" />
+</head>
+<body class="page-funding">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand"><h1>Funding carry</h1></div>
+      <nav class="tabs">
+        <a href="/" data-tab="spot">Спот</a>
+        <a href="/futures.html" data-tab="futures">Перпы</a>
+        <a href="/funding.html" data-tab="funding">Funding carry</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="btn-icon" id="themeToggle" title="Тема">◐</button>
+        <button type="button" class="btn-icon" id="settingsToggle" title="Настройки таблицы">⚙</button>
+      </div>
+    </header>
+
+    <div id="settingsPanel" class="settings-panel hidden">
+      <h3 class="settings-panel-title">Видимость колонок
+        <button type="button" class="help-tip-btn" aria-label="Справка: видимость колонок" data-help-title="Видимость колонок" data-help="Включает или скрывает колонки только в интерфейсе. Настройки сохраняются в localStorage.">?</button>
+      </h3>
+      <div class="settings-grid">
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colUsd10k" checked /> $/10k</span>
+          <button type="button" class="help-tip-btn" data-help-title="$/10k за период" data-help="Оценка дохода в USDT за один тик funding на номинал 10 000 USDT (carry_funding × 10000).">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colApr" checked /> APR≈</span>
+          <button type="button" class="help-tip-btn" data-help-title="APR (оценка)" data-help="Грубая годовая экстраполяция: carry% × 3 периода/сутки × 365 (если funding каждые 8h). Не учитывает смену ставок.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colMins" checked /> До funding</span>
+          <button type="button" class="help-tip-btn" data-help-title="До funding" data-help="Минут до ближайшего списания funding на лонг- или шорт-ноге.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colNet" checked /> Carry−|basis|</span>
+          <button type="button" class="help-tip-btn" data-help-title="Carry − |basis|" data-help="Один период: carry% минус модуль базиса — грубая «цена входа» vs funding за тик.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colBasis" checked /> Basis mid %</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: Basis" data-help-title="Basis mid %" data-help="Разница между mid ценами перпа на лонг- и шорт-бирже в процентах (оценка базиса между площадками).">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colFL" checked /> funding long %</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: f long" data-help-title="funding long %" data-help="Ставка funding на стороне лонга (как отдаёт API биржи), в процентах за интервал выплаты.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colFS" checked /> funding short %</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: f short" data-help-title="funding short %" data-help="Ставка funding на стороне шорта из API.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colTL" checked /> Funding лонг МСК</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: МСК лонг" data-help-title="Funding лонг МСК" data-help="Следующее время списания funding по лонгу, переведённое в МСК из данных API.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colTS" checked /> Funding шорт МСК</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: МСК шорт" data-help-title="Funding шорт МСК" data-help="Следующее время funding по шорту в МСК.">?</button>
+        </label>
+        <label class="settings-label">
+          <span class="settings-label-start"><input type="checkbox" id="colCorridor" checked /> В коридоре</span>
+          <button type="button" class="help-tip-btn" aria-label="Справка: В коридоре" data-help-title="В коридоре" data-help="Сколько времени пара удерживалась в коридоре по carry (логика сервера между опросами).">?</button>
+        </label>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="field">
+        <div class="field-label-row">
+          <label for="filterSymbol">Символ</label>
+          <button type="button" class="help-tip-btn" aria-label="Справка: Символ" data-help-title="Фильтр «Символ»" data-help="Подстрока в названии контракта без учёта регистра. Пусто — без фильтра.">?</button>
+        </div>
+        <input type="text" id="filterSymbol" placeholder="SOL…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="filterMinCarry">Min carry %</label>
+          <button type="button" class="help-tip-btn" aria-label="Справка: Min carry" data-help-title="Min carry %" data-help="Показывать только строки с carry_funding_pct не ниже этого значения. Пустое поле — опираться на минимум с сервера (см. статус под таблицей).">?</button>
+        </div>
+        <input type="number" id="filterMinCarry" step="0.0001" placeholder="сервер+" />
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="filterMaxBasis">Max |basis| %</label>
+          <button type="button" class="help-tip-btn" aria-label="Справка: Max basis" data-help-title="Max |basis| %" data-help="Скрыть строки с |basis| выше порога. Пусто — без клиентского фильтра.">?</button>
+        </div>
+        <input type="number" id="filterMaxBasis" step="0.01" placeholder="сервер+" />
+      </div>
+    </div>
+    <div class="toolbar toolbar-presets">
+      <span class="toolbar-presets-label">Пресеты</span>
+      <button type="button" class="btn-preset" data-preset="majors">BTC/ETH</button>
+      <button type="button" class="btn-preset" data-preset="tight">|basis| &lt; 0.15%</button>
+      <button type="button" class="btn-preset" data-preset="highapr">APR &gt; 30%</button>
+      <button type="button" class="btn-preset" data-preset="reset">Сброс</button>
+    </div>
+
+    <p class="page-hint">
+      Лонг + шорт между биржами, доход от разницы <strong>funding</strong> за период выплаты.
+      <code>carry_funding_pct</code> = (short − long)×100. Колонки <strong>$/10k</strong> и <strong>APR≈</strong> — оценки за один тик (≈3×/сутки). График — после клика по строке.
+    </p>
+
+    <div class="main-stack">
+      <section class="panel table-panel">
+        <div class="table-wrap">
+          <table id="dataTable" class="data-table">
+            <thead>
+              <tr>
+                <th class="sticky-left">
+                  <span class="th-inner"><span class="th-text">#</span><button type="button" class="help-tip-btn" aria-label="Справка: #" data-help-title="Колонка «#»" data-help="Номер строки после фильтров и сортировки.">?</button></span>
+                </th>
+                <th class="sticky-left-2 sortable" data-sort="symbol">
+                  <span class="th-inner"><span class="th-text">Символ</span><button type="button" class="help-tip-btn" aria-label="Справка: Символ" data-help-title="Символ" data-help="Контракт перпа в формате биржи.">?</button></span>
+                </th>
+                <th class="sortable" data-sort="longv">
+                  <span class="th-inner"><span class="th-text">Лонг</span><button type="button" class="help-tip-btn" aria-label="Справка: Лонг" data-help-title="Лонг" data-help="Биржа/площадка, на которой открывается длинная позиция в этой carry-связке.">?</button></span>
+                </th>
+                <th class="sortable" data-sort="shortv">
+                  <span class="th-inner"><span class="th-text">Шорт</span><button type="button" class="help-tip-btn" aria-label="Справка: Шорт" data-help-title="Шорт" data-help="Биржа для короткой позиции в паре к лонгу.">?</button></span>
+                </th>
+                <th class="num sortable" data-sort="carry">
+                  <span class="th-inner"><span class="th-text">Carry %</span><button type="button" class="help-tip-btn" aria-label="Справка: Carry" data-help-title="Carry %" data-help="Оценка доходности от разницы funding: (ставка шорта − ставка лонга) × 100 за интервал выплаты (как считает сканер). Не гарантия прибыли: риски ликвидации, комиссии и смена ставок не учтены в одном числе.">?</button></span>
+                </th>
+                <th class="num sortable col-usd10k" data-sort="usd10k">
+                  <span class="th-inner"><span class="th-text">$/10k</span><button type="button" class="help-tip-btn" data-help-title="$/10k" data-help="USDT за один тик funding на номинал 10k (carry_funding × 10000).">?</button></span>
+                </th>
+                <th class="num sortable col-apr" data-sort="apr">
+                  <span class="th-inner"><span class="th-text">APR≈</span><button type="button" class="help-tip-btn" data-help-title="APR" data-help="carry% × 3 × 365 при funding каждые 8h.">?</button></span>
+                </th>
+                <th class="num sortable col-mins" data-sort="mins">
+                  <span class="th-inner"><span class="th-text">До fund</span><button type="button" class="help-tip-btn" data-help-title="До funding" data-help="Минут до ближайшего funding на любой ноге.">?</button></span>
+                </th>
+                <th class="num sortable col-net" data-sort="net">
+                  <span class="th-inner"><span class="th-text">C−|B|</span><button type="button" class="help-tip-btn" data-help-title="Carry − |basis|" data-help="carry% − |basis%| за один период (грубо).">?</button></span>
+                </th>
+                <th class="num sortable col-basis" data-sort="basis">
+                  <span class="th-inner"><span class="th-text">Basis %</span><button type="button" class="help-tip-btn" aria-label="Справка: Basis" data-help-title="Basis %" data-help="Базис между mid ценами перпа на лонг- и шорт-бирже в процентах.">?</button></span>
+                </th>
+                <th class="num sortable col-fl" data-sort="fl">
+                  <span class="th-inner"><span class="th-text">f long</span><button type="button" class="help-tip-btn" aria-label="Справка: f long" data-help-title="f long" data-help="Funding rate лонг-стороны (форматированное отображение; сырое значение в подсказке ячейки).">?</button></span>
+                </th>
+                <th class="num sortable col-fs" data-sort="fs">
+                  <span class="th-inner"><span class="th-text">f short</span><button type="button" class="help-tip-btn" aria-label="Справка: f short" data-help-title="f short" data-help="Funding rate шорт-стороны.">?</button></span>
+                </th>
+                <th class="sortable col-tl" data-sort="tl">
+                  <span class="th-inner"><span class="th-text">МСК лонг</span><button type="button" class="help-tip-btn" aria-label="Справка: МСК лонг" data-help-title="МСК лонг" data-help="Время следующего funding по лонгу в часовом поясе Москвы.">?</button></span>
+                </th>
+                <th class="sortable col-ts" data-sort="ts">
+                  <span class="th-inner"><span class="th-text">МСК шорт</span><button type="button" class="help-tip-btn" aria-label="Справка: МСК шорт" data-help-title="МСК шорт" data-help="Время следующего funding по шорту в МСК.">?</button></span>
+                </th>
+                <th class="num sortable col-corridor" data-sort="corridor">
+                  <span class="th-inner"><span class="th-text">Коридор</span><button type="button" class="help-tip-btn" aria-label="Справка: Коридор" data-help-title="Коридор" data-help="Как долго связка удерживалась в коридоре по carry между опросами (серверные пороги).">?</button></span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="table-meta">
+          <div class="status-line" id="status">загрузка…</div>
+          <div class="status-line" id="poll"></div>
+        </div>
+      </section>
+      <aside class="panel chart-panel chart-panel--hidden" id="chartPanel">
+        <div class="chart-head" id="chartTitle">Выберите строку — close перпа</div>
+        <div class="chart-toolbar">
+          <div class="chart-field">
+            <span class="chart-field-label">Интервал
+              <button type="button" class="help-tip-btn" aria-label="Справка: интервал" data-help-title="Интервал свечей" data-help="Таймфрейм close перпов на графике для лонг- и шорт-биржи из строки.">?</button>
+            </span>
+            <select id="interval">
+              <option value="5m">5m</option>
+              <option value="15m">15m</option>
+              <option value="1h">1h</option>
+              <option value="4h">4h</option>
+              <option value="1d">1d</option>
+            </select>
+          </div>
+          <div class="chart-field">
+            <span class="chart-field-label">
+              <label><input type="checkbox" id="chartLogScale" /> Лог шкала Y</label>
+              <button type="button" class="help-tip-btn" aria-label="Справка: лог шкала" data-help-title="Лог шкала Y" data-help="Логарифмическая ось Y для положительных цен close.">?</button>
+            </span>
+          </div>
+          <div class="chart-field">
+            <span class="chart-field-label">График</span>
+            <select id="chartMode">
+              <option value="price">Цена close</option>
+              <option value="carry">История carry</option>
+              <option value="both">Оба</option>
+            </select>
+          </div>
+          <div class="chart-field">
+            <button type="button" class="btn-preset" id="copyFcarryEnv">Скопировать FCARRY .env</button>
+          </div>
+        </div>
+        <div class="err" id="chartErr" style="display:none"></div>
+        <div class="chart-wrap chart-wrap--dual">
+          <canvas id="chart"></canvas>
+          <canvas id="chartCarry" class="chart-carry-panel" style="display:none"></canvas>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script src="/common.js"></script>
+  <script src="/funding.js"></script>
+</body>
+</html>
